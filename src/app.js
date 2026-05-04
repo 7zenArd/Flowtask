@@ -702,22 +702,30 @@ async function flushTaskSave() {
   await renderTaskHistory(currentTaskId);
 }
 
-function updateStatusSelectStyle() {
-  const sel = document.getElementById('task-status');
+function styleStatusSelect(selectEl) {
   const colors = {
     backlog: '#64748b', todo: '#3b82f6', 'in-progress': '#f59e0b', done: '#22c55e'
   };
-  sel.style.borderColor = colors[sel.value] || '';
-  sel.style.color = colors[sel.value] || '';
+  selectEl.style.borderColor = colors[selectEl.value] || '';
+  selectEl.style.color = colors[selectEl.value] || '';
+}
+
+function updateStatusSelectStyle() {
+  styleStatusSelect(document.getElementById('task-status'));
+}
+
+function stylePrioritySelect(dotEl, labelEl, value) {
+  const meta = PRIORITY_META[value] || PRIORITY_META['medium'];
+  if (dotEl)   dotEl.style.backgroundColor = meta.color;
+  if (labelEl) labelEl.textContent         = meta.label;
 }
 
 function updatePrioritySelectStyle() {
-  const val  = document.getElementById('task-priority').value;
-  const meta = PRIORITY_META[val] || PRIORITY_META['medium'];
-  const dot   = document.getElementById('prio-dot-active');
-  const label = document.getElementById('prio-label-active');
-  if (dot)   dot.style.backgroundColor = meta.color;
-  if (label) label.textContent         = meta.label;
+  stylePrioritySelect(
+    document.getElementById('prio-dot-active'),
+    document.getElementById('prio-label-active'),
+    document.getElementById('task-priority').value
+  );
 }
 
 function renderTagsPreview(tags) {
