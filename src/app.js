@@ -592,9 +592,11 @@ async function moveTask(taskId, targetStatus, beforeId) {
 async function deleteTask(taskId) {
   const task = await DB.tasks.get(taskId);
   if (!task) return;
-  await DB.history.add({ taskId, action: 'deleted', field: null, oldValue: task.title, newValue: null });
+  const title = task.title;
   await DB.attachments.deleteByTask(taskId);
   await DB.tasks.delete(taskId);
+  // task_id becomes NULL after deletion (ON DELETE SET NULL) — oldValue preserves the title
+  await DB.history.add({ taskId: null, action: 'deleted', field: null, oldValue: title, newValue: null });
   await renderKanban();
   await updateTagFilters();
 }
