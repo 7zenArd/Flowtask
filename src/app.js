@@ -46,7 +46,6 @@ const state = {
 
 let currentTaskId  = null;  // open task in detail modal
 let currentViewTaskId = null;        // open task in view modal
-let viewHistoryExpanded = false;     // collapsible history state
 let lightboxImages = [];
 let lightboxIndex = 0;
 let pendingDelTask = null;  // task pending confirmation delete
@@ -791,38 +790,37 @@ function renderViewModal(task) {
     solSection.classList.add('is-empty');
   }
 
-  // Meta row: due date + tags
-  const metaRow = document.getElementById('view-meta-row');
-  metaRow.innerHTML = '';
-  let hasMeta = false;
-
+  // Due Date (sidebar)
+  const dueSection = document.getElementById('view-due-section');
+  const duePill = document.getElementById('view-due-pill');
+  duePill.innerHTML = '';
   const due = dueDateInfo(task.dueDate);
   if (due) {
     const pill = document.createElement('span');
     pill.className = `view-meta-pill ${due.cls}`;
-    pill.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
-    pill.appendChild(document.createTextNode(' ' + due.text));
-    metaRow.appendChild(pill);
-    hasMeta = true;
+    pill.textContent = due.text;
+    duePill.appendChild(pill);
+    dueSection.classList.remove('is-empty');
+  } else {
+    dueSection.classList.add('is-empty');
   }
 
+  // Tags (sidebar)
+  const tagsSection = document.getElementById('view-tags-section');
+  const tagsList = document.getElementById('view-tags-list');
+  tagsList.innerHTML = '';
   if (task.tags && task.tags.length > 0) {
     task.tags.forEach(tag => {
       const pill = document.createElement('span');
       pill.className = 'tag-pill';
       pill.style.background = tagBg(tag);
       pill.textContent = tag;
-      metaRow.appendChild(pill);
+      tagsList.appendChild(pill);
     });
-    hasMeta = true;
+    tagsSection.classList.remove('is-empty');
+  } else {
+    tagsSection.classList.add('is-empty');
   }
-
-  metaRow.classList.toggle('is-empty', !hasMeta);
-
-  // Reset history collapsed state on each open
-  viewHistoryExpanded = false;
-  document.getElementById('view-history-toggle').classList.remove('expanded');
-  document.getElementById('view-history-list').classList.remove('expanded');
 }
 
 async function closeTaskViewModal() {
@@ -905,7 +903,7 @@ async function renderViewHistory(taskId) {
   const countEl = document.getElementById('view-history-count');
   list.innerHTML = '';
   const history = await DB.history.getByTask(taskId);
-  countEl.textContent = `History (${history.length})`;
+  countEl.textContent = `(${history.length})`;
 
   if (history.length === 0) {
     const empty = document.createElement('div');
@@ -952,11 +950,6 @@ async function renderViewHistory(taskId) {
   });
 }
 
-function toggleViewHistory() {
-  viewHistoryExpanded = !viewHistoryExpanded;
-  document.getElementById('view-history-toggle').classList.toggle('expanded', viewHistoryExpanded);
-  document.getElementById('view-history-list').classList.toggle('expanded', viewHistoryExpanded);
-}
 
 function openLightbox(images, index) {
   if (!images || images.length === 0) return;
@@ -1776,8 +1769,6 @@ function setupEventListeners() {
   document.getElementById('task-view-overlay').addEventListener('click', e => {
     if (e.target === document.getElementById('task-view-overlay')) closeTaskViewModal();
   });
-  document.getElementById('view-history-toggle').addEventListener('click', toggleViewHistory);
-
   // ---- View modal: status dropdown ----
   // `dataset.previous` is set in renderViewModal before any change fires.
   // We read it BEFORE updating because the browser already mutated `.value` by the time `change` fires.
@@ -1790,11 +1781,8 @@ function setupEventListeners() {
       await applyStatusChange(currentViewTaskId, newValue);
       styleStatusSelect(viewStatusEl);
       viewStatusEl.dataset.previous = newValue;
-      // Re-render history if expanded so new entry shows
-      if (viewHistoryExpanded) await renderViewHistory(currentViewTaskId);
-      // Always update count
-      const history = await DB.history.getByTask(currentViewTaskId);
-      document.getElementById('view-history-count').textContent = `History (${history.length})`;
+      // History is always visible — re-render to show new entry
+      await renderViewHistory(currentViewTaskId);
     } catch (err) {
       console.error('Failed to update status:', err);
       alert('Failed to update status. Please try again.');
@@ -1834,9 +1822,7 @@ function setupEventListeners() {
           document.getElementById('view-prio-label-active'),
           newValue
         );
-        if (viewHistoryExpanded) await renderViewHistory(currentViewTaskId);
-        const history = await DB.history.getByTask(currentViewTaskId);
-        document.getElementById('view-history-count').textContent = `History (${history.length})`;
+        await renderViewHistory(currentViewTaskId);
       } catch (err) {
         console.error('Failed to update priority:', err);
         alert('Failed to update priority. Please try again.');

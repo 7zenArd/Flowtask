@@ -1404,13 +1404,42 @@ kbd {
 }
 
 .modal-view-body {
+  display: grid;
+  grid-template-columns: 1fr 260px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.modal-view-main {
   display: flex;
   flex-direction: column;
   gap: 18px;
   padding: 20px 24px;
   overflow-y: auto;
-  flex: 1;
   min-height: 0;
+}
+
+.modal-view-sidebar {
+  border-left: 1px solid var(--border);
+  padding: 20px 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.view-side-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.view-tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .view-title {
@@ -1442,12 +1471,6 @@ kbd {
   gap: 8px;
 }
 
-.view-meta-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-}
 
 .view-meta-pill {
   display: inline-flex;
@@ -1525,43 +1548,10 @@ kbd {
   border: 1px solid var(--border);
 }
 
-.view-history {
-  border-top: 1px solid var(--border);
-  padding-top: 14px;
+.view-history-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.view-history-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  background: transparent;
-  border: none;
-  padding: 6px 0;
-  color: var(--text-2);
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-.view-history-toggle:hover { color: var(--text); }
-.view-history-toggle .chevron {
-  width: 14px;
-  height: 14px;
-  transition: transform 150ms ease;
-}
-.view-history-toggle.expanded .chevron {
-  transform: rotate(90deg);
-}
-
-.view-history-list:not(.expanded) { display: none; }
-.view-history-list.expanded {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 6px;
 }
 
 /* ============================================================
@@ -1609,7 +1599,16 @@ kbd {
 .lightbox-next  { right: 20px; top: 50%; transform: translateY(-50%); }
 
 @media (max-width: 768px) {
-  .modal-view-body { padding: 14px 16px; gap: 14px; }
+  .modal-view-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+  }
+  .modal-view-main { padding: 14px 16px; gap: 14px; }
+  .modal-view-sidebar {
+    border-left: none;
+    border-top: 1px solid var(--border);
+    padding: 14px 16px;
+  }
   .view-attachments-images img { max-height: 400px; }
   .lightbox-overlay { padding: 16px; }
 }
