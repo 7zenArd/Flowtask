@@ -596,19 +596,8 @@ async function openTaskModal(taskId) {
   await flushTaskSave();
   currentTaskId = taskId;
 
-  // Show backdrop + spinner immediately so user has visual feedback
-  const overlay = document.getElementById('modal-overlay');
-  const modal   = document.getElementById('task-modal');
-  overlay.classList.remove('hidden');
-  modal.classList.add('modal--loading');
-
   const task = await DB.tasks.get(taskId);
-  if (!task) {
-    overlay.classList.add('hidden');
-    modal.classList.remove('modal--loading');
-    currentTaskId = null;
-    return;
-  }
+  if (!task) { currentTaskId = null; return; }
 
   document.getElementById('task-title-input').value       = task.title || '';
   document.getElementById('task-description-input').value = task.description || '';
@@ -625,7 +614,7 @@ async function openTaskModal(taskId) {
   await renderAttachments(taskId);
   await renderTaskHistory(taskId);
 
-  modal.classList.remove('modal--loading');
+  document.getElementById('modal-overlay').classList.remove('hidden');
   setTimeout(() => document.getElementById('task-title-input').focus(), 50);
 }
 
@@ -638,7 +627,6 @@ async function closeTaskModal() {
   }
   currentTaskId = null;
   pendingSave = {};
-  document.getElementById('task-modal').classList.remove('modal--loading');
   document.getElementById('modal-overlay').classList.add('hidden');
 }
 
