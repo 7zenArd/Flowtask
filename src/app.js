@@ -702,6 +702,35 @@ async function flushTaskSave() {
   await renderTaskHistory(currentTaskId);
 }
 
+async function applyStatusChange(taskId, newStatus) {
+  const task = await DB.tasks.get(taskId);
+  if (!task) return null;
+  if (task.status === newStatus) return task;
+  const oldStatus = task.status;
+  task.status = newStatus;
+  task.updatedAt = new Date().toISOString();
+  if (newStatus === 'done') task.completedAt = task.completedAt || new Date().toISOString();
+  else task.completedAt = null;
+  await DB.tasks.put(task);
+  const action = newStatus === 'done' ? 'completed' : oldStatus === 'done' ? 'reopened' : 'moved';
+  await DB.history.add({ taskId, action, field: 'status', oldValue: oldStatus, newValue: newStatus });
+  renderKanban();
+  return task;
+}
+
+async function applyPriorityChange(taskId, newPriority) {
+  const task = await DB.tasks.get(taskId);
+  if (!task) return null;
+  if (task.priority === newPriority) return task;
+  const oldPriority = task.priority;
+  task.priority = newPriority;
+  task.updatedAt = new Date().toISOString();
+  await DB.tasks.put(task);
+  await DB.history.add({ taskId, action: 'updated', field: 'priority', oldValue: oldPriority, newValue: newPriority });
+  renderKanban();
+  return task;
+}
+
 function styleStatusSelect(selectEl) {
   const colors = {
     backlog: '#64748b', todo: '#3b82f6', 'in-progress': '#f59e0b', done: '#22c55e'
