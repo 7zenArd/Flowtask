@@ -19,6 +19,24 @@
   pointer-events: all;
 }
 
+#page-loading-overlay.visible::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border: 3px solid rgba(255, 255, 255, 0.15);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: page-overlay-spin 0.7s linear infinite;
+}
+
+@keyframes page-overlay-spin {
+  to { transform: rotate(360deg); }
+}
+
 /* ---- Loading Bar ---- */
 #loading-bar {
   position: fixed;
