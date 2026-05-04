@@ -888,8 +888,12 @@ async function renderViewAttachments(taskId) {
     img.addEventListener('error', () => {
       img.alt = 'Image unavailable';
       img.style.cursor = 'default';
+      img.dataset.broken = '1';
     });
-    img.addEventListener('click', () => openLightbox(imageUrls, idx));
+    img.addEventListener('click', () => {
+      if (img.dataset.broken) return;
+      openLightbox(imageUrls, idx);
+    });
     imagesEl.appendChild(img);
   });
 }
