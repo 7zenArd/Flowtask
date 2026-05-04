@@ -612,6 +612,7 @@ async function openTaskModal(taskId) {
 
   document.getElementById('task-title-input').value       = task.title || '';
   document.getElementById('task-description-input').value = task.description || '';
+  document.getElementById('task-solution-input').value    = task.solution || '';
   document.getElementById('task-status').value            = task.status;
   document.getElementById('task-priority').value          = task.priority;
   document.getElementById('task-due-date-input').value    = task.dueDate || '';
@@ -1450,6 +1451,11 @@ function setupEventListeners() {
   const descInput = document.getElementById('task-description-input');
   descInput.addEventListener('input',  () => scheduleTaskSave('description', descInput.value));
   descInput.addEventListener('blur',   () => { if (saveTimer) { clearTimeout(saveTimer); flushTaskSave(); }});
+
+  // Auto-save: solution
+  const solutionInput = document.getElementById('task-solution-input');
+  solutionInput.addEventListener('input',  () => scheduleTaskSave('solution', solutionInput.value));
+  solutionInput.addEventListener('blur',   () => { if (saveTimer) { clearTimeout(saveTimer); flushTaskSave(); }});
 
   // Immediate save: status
   document.getElementById('task-status').addEventListener('change', e => {
