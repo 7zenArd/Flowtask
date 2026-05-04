@@ -432,7 +432,7 @@ function createCardElement(task) {
   card.appendChild(footer);
 
   // Click to open modal
-  card.addEventListener('click', () => openTaskModal(task.id));
+  card.addEventListener('click', () => openTaskViewModal(task.id));
 
   // Drag events
   card.addEventListener('dragstart', onCardDragStart);
@@ -1287,7 +1287,7 @@ async function renderActivityLog() {
     titleEl.textContent = taskTitle;
     if (taskMap[h.taskId]) {
       titleEl.style.cursor = 'pointer';
-      titleEl.addEventListener('click', () => openTaskModal(h.taskId));
+      titleEl.addEventListener('click', () => openTaskViewModal(h.taskId));
     }
 
     const detail = document.createElement('div');
@@ -1414,7 +1414,7 @@ function renderUpcoming(allTasks) {
     const due = dueDateInfo(task.dueDate);
     const item = document.createElement('div');
     item.className = 'upcoming-item';
-    item.addEventListener('click', () => openTaskModal(task.id));
+    item.addEventListener('click', () => openTaskViewModal(task.id));
 
     const dot = document.createElement('div');
     dot.className = 'upcoming-priority-dot';
