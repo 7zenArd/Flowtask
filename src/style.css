@@ -1224,6 +1224,33 @@ kbd {
   border-color: var(--accent);
 }
 
+.auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-password-wrap .auth-input {
+  padding-right: 40px;
+}
+
+.auth-eye-btn {
+  position: absolute;
+  right: 10px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-3);
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+  transition: color 0.15s;
+}
+
+.auth-eye-btn:hover { color: var(--text-1); }
+.auth-eye-btn svg   { width: 17px; height: 17px; }
+
 .auth-error {
   font-size: 0.8rem;
   color: #ef4444;

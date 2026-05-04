@@ -412,8 +412,18 @@
       <button id="auth-tab-register" class="auth-tab">Create Account</button>
     </div>
     <div class="auth-form">
-      <input type="email"    id="auth-email"    class="auth-input" placeholder="Email address" autocomplete="email">
-      <input type="password" id="auth-password" class="auth-input" placeholder="Password"      autocomplete="current-password">
+      <input type="email" id="auth-email" class="auth-input" placeholder="Email address" autocomplete="email">
+      <div class="auth-password-wrap">
+        <input type="password" id="auth-password" class="auth-input" placeholder="Password" autocomplete="current-password">
+        <button type="button" id="auth-toggle-password" class="auth-eye-btn" title="Show/hide password" tabindex="-1">
+          <svg id="eye-icon-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+          <svg id="eye-icon-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>
+          </svg>
+        </button>
+      </div>
       <div id="auth-error" class="auth-error" style="display:none"></div>
       <button id="auth-submit-btn" class="btn btn-primary btn-full">Sign In</button>
     </div>

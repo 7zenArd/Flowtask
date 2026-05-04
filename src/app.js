@@ -159,16 +159,23 @@ export async function init() {
   try {
     await DB.init();
 
-    const theme = await DB.settings.get('theme');
-    if (theme) applyTheme(theme, false);
+    try {
+      const theme = await DB.settings.get('theme');
+      if (theme) applyTheme(theme, false);
+    } catch (e) { console.warn('Could not restore theme:', e); }
 
-    const lastView = await DB.settings.get('lastView');
-    if (lastView) state.currentView = lastView;
+    try {
+      const lastView = await DB.settings.get('lastView');
+      if (lastView) state.currentView = lastView;
+    } catch (e) { console.warn('Could not restore lastView:', e); }
 
-    const sidebarState = await DB.settings.get('sidebarOpen');
-    if (sidebarState !== null) state.sidebarOpen = sidebarState;
+    try {
+      const sidebarState = await DB.settings.get('sidebarOpen');
+      // DB stores as string — convert properly
+      if (sidebarState !== null) state.sidebarOpen = sidebarState !== 'false';
+    } catch (e) { console.warn('Could not restore sidebarOpen:', e); }
+
     updateSidebarDOM();
-
     setupEventListeners();
     await switchView(state.currentView);
     await updateTagFilters();

@@ -74,6 +74,15 @@ function _setupForms() {
   const submitBtn   = document.getElementById('auth-submit-btn');
   let mode = 'login';
 
+  // Show/hide password toggle
+  document.getElementById('auth-toggle-password').addEventListener('click', () => {
+    const input   = document.getElementById('auth-password');
+    const isHidden = input.type === 'password';
+    input.type = isHidden ? 'text' : 'password';
+    document.getElementById('eye-icon-show').style.display = isHidden ? 'none' : '';
+    document.getElementById('eye-icon-hide').style.display = isHidden ? '' : 'none';
+  });
+
   tabLogin.addEventListener('click', () => {
     mode = 'login';
     tabLogin.classList.add('active');
