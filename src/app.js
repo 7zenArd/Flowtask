@@ -593,11 +593,22 @@ async function deleteTask(taskId) {
 // TASK DETAIL MODAL
 // ============================================================
 async function openTaskModal(taskId) {
-  await flushTaskSave(); // save any pending from prev task
+  await flushTaskSave();
   currentTaskId = taskId;
 
+  // Show backdrop + spinner immediately so user has visual feedback
+  const overlay = document.getElementById('modal-overlay');
+  const modal   = document.getElementById('task-modal');
+  overlay.classList.remove('hidden');
+  modal.classList.add('modal--loading');
+
   const task = await DB.tasks.get(taskId);
-  if (!task) return;
+  if (!task) {
+    overlay.classList.add('hidden');
+    modal.classList.remove('modal--loading');
+    currentTaskId = null;
+    return;
+  }
 
   document.getElementById('task-title-input').value       = task.title || '';
   document.getElementById('task-description-input').value = task.description || '';
@@ -613,15 +624,20 @@ async function openTaskModal(taskId) {
   await renderAttachments(taskId);
   await renderTaskHistory(taskId);
 
-  document.getElementById('modal-overlay').classList.remove('hidden');
+  modal.classList.remove('modal--loading');
   setTimeout(() => document.getElementById('task-title-input').focus(), 50);
 }
 
 async function closeTaskModal() {
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
-  await flushTaskSave();
+  try {
+    await flushTaskSave();
+  } catch (e) {
+    console.error('Save failed on close:', e);
+  }
   currentTaskId = null;
   pendingSave = {};
+  document.getElementById('task-modal').classList.remove('modal--loading');
   document.getElementById('modal-overlay').classList.add('hidden');
 }
 
@@ -725,9 +741,21 @@ async function submitQuickAdd() {
     setTimeout(() => document.getElementById('quick-title-input').classList.remove('shake'), 400);
     return;
   }
-  closeQuickAdd();
-  const task = await createTask(status, title, priority);
-  await openTaskModal(task.id);
+  const btn = document.getElementById('quick-add-submit');
+  btn.disabled = true;
+  btn.textContent = 'Creating…';
+  try {
+    closeQuickAdd();
+    const task = await createTask(status, title, priority);
+    await openTaskModal(task.id);
+  } catch (e) {
+    console.error('Failed to create task:', e);
+    openQuickAdd(status);
+    document.getElementById('quick-title-input').value = title;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Add Task';
+  }
 }
 
 // ============================================================

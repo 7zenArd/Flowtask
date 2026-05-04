@@ -1170,3 +1170,38 @@ kbd {
   width: 100%;
   justify-content: center;
 }
+
+/* Modal loading spinner */
+.modal--loading {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.modal--loading::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: inherit;
+  z-index: 100;
+}
+
+.modal--loading::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  border: 3px solid rgba(255, 255, 255, 0.15);
+  border-top-color: #3b82f6;
+  border-radius: 50%;
+  animation: modal-spin 0.65s linear infinite;
+  z-index: 101;
+}
+
+@keyframes modal-spin {
+  to { transform: rotate(360deg); }
+}
