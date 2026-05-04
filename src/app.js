@@ -1,5 +1,5 @@
 import { DB } from './db.js';
-import { signOut } from './auth.js';
+import { signOut, getCurrentUser } from './auth.js';
 import { showLoading, hideLoading, showPageOverlay, hidePageOverlay } from './loading.js';
 
 // ============================================================
@@ -165,19 +165,20 @@ export async function init() {
     } catch (e) { console.warn('Could not restore theme:', e); }
 
     try {
-      const lastView = await DB.settings.get('lastView');
-      if (lastView) state.currentView = lastView;
-    } catch (e) { console.warn('Could not restore lastView:', e); }
-
-    try {
       const sidebarState = await DB.settings.get('sidebarOpen');
       // DB stores as string — convert properly
       if (sidebarState !== null) state.sidebarOpen = sidebarState !== 'false';
     } catch (e) { console.warn('Could not restore sidebarOpen:', e); }
 
+    const user = getCurrentUser();
+    if (user) {
+      const emailEl = document.getElementById('user-email-text');
+      if (emailEl) emailEl.textContent = user.email;
+    }
+
     updateSidebarDOM();
     setupEventListeners();
-    await switchView(state.currentView);
+    await switchView('kanban');
     await updateTagFilters();
   } finally {
     hideLoading();

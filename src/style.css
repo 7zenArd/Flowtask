@@ -149,7 +149,23 @@ svg { display: block; flex-shrink: 0; }
 
 .topbar-left  { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
 .topbar-center { flex: 1; max-width: 480px; margin: 0 auto; }
-.topbar-right { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; margin-left: auto; }
+.topbar-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; margin-left: auto; }
+
+.user-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: 0.78rem;
+  color: var(--text-2);
+  max-width: 200px;
+}
+
+.user-badge svg  { width: 14px; height: 14px; flex-shrink: 0; color: var(--text-3); }
+.user-badge span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .app-brand { display: flex; align-items: center; gap: 7px; user-select: none; }
 .brand-icon { width: 20px; height: 20px; color: var(--accent); }
