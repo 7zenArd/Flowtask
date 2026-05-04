@@ -1550,7 +1550,7 @@ kbd {
   transform: rotate(90deg);
 }
 
-.view-history-list { display: none; }
+.view-history-list:not(.expanded) { display: none; }
 .view-history-list.expanded {
   display: flex;
   flex-direction: column;
@@ -1601,9 +1601,8 @@ kbd {
 .lightbox-close { top: 20px; right: 20px; }
 .lightbox-prev  { left: 20px; top: 50%; transform: translateY(-50%); }
 .lightbox-next  { right: 20px; top: 50%; transform: translateY(-50%); }
-.lightbox-nav.hidden { display: none; }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .modal-view-body { padding: 14px 16px; gap: 14px; }
   .view-attachments-images img { max-height: 400px; }
   .lightbox-overlay { padding: 16px; }
