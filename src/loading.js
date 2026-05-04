@@ -3,6 +3,27 @@ let _bar = null;
 let _hideTimer = null;
 let _resetTimer = null;
 
+let _overlay = null;
+
+function _getOverlay() {
+  if (!_overlay) {
+    _overlay = document.createElement('div');
+    _overlay.id = 'page-loading-overlay';
+    document.body.appendChild(_overlay);
+  }
+  return _overlay;
+}
+
+export function showPageOverlay() {
+  const el = _getOverlay();
+  el.offsetWidth; // force reflow for transition
+  el.classList.add('visible');
+}
+
+export function hidePageOverlay() {
+  _getOverlay().classList.remove('visible');
+}
+
 function _getBar() {
   if (!_bar) {
     _bar = document.createElement('div');

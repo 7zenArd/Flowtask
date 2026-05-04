@@ -1,6 +1,6 @@
 import { DB } from './db.js';
 import { signOut } from './auth.js';
-import { showLoading, hideLoading } from './loading.js';
+import { showLoading, hideLoading, showPageOverlay, hidePageOverlay } from './loading.js';
 
 // ============================================================
 // app.js — Flowtask application logic
@@ -625,6 +625,7 @@ async function openTaskModal(taskId) {
     await renderAttachments(taskId);
     await renderTaskHistory(taskId);
 
+    hidePageOverlay();
     document.getElementById('modal-overlay').classList.remove('hidden');
     setTimeout(() => document.getElementById('task-title-input').focus(), 50);
   } finally {
@@ -748,12 +749,14 @@ async function submitQuickAdd() {
   btn.disabled = true;
   btn.textContent = 'Creating…';
   showLoading();
+  closeQuickAdd();
+  showPageOverlay();
   try {
-    closeQuickAdd();
     const task = await createTask(status, title, priority);
     await openTaskModal(task.id);
   } catch (e) {
     console.error('Failed to create task:', e);
+    hidePageOverlay();
     openQuickAdd(status);
     document.getElementById('quick-title-input').value = title;
   } finally {
