@@ -45,6 +45,8 @@ const state = {
 };
 
 let currentTaskId  = null;  // open task in detail modal
+let currentViewTaskId = null;        // open task in view modal
+let viewHistoryExpanded = false;     // collapsible history state
 let pendingDelTask = null;  // task pending confirmation delete
 let saveTimer      = null;
 let pendingSave    = {};
@@ -729,6 +731,111 @@ async function applyPriorityChange(taskId, newPriority) {
   await DB.history.add({ taskId, action: 'updated', field: 'priority', oldValue: oldPriority, newValue: newPriority });
   renderKanban();
   return task;
+}
+
+// ============================================================
+// TASK VIEW MODAL
+// ============================================================
+async function openTaskViewModal(taskId) {
+  currentViewTaskId = taskId;
+  showLoading();
+  try {
+    const task = await DB.tasks.get(taskId);
+    if (!task) { currentViewTaskId = null; return; }
+    renderViewModal(task);
+    await renderViewAttachments(taskId);
+    await renderViewHistory(taskId);
+    document.getElementById('task-view-overlay').classList.remove('hidden');
+  } finally {
+    hideLoading();
+  }
+}
+
+function renderViewModal(task) {
+  // Title
+  document.getElementById('view-title').textContent = task.title || 'Untitled';
+
+  // Status dropdown — track previous for rollback
+  const statusEl = document.getElementById('view-task-status');
+  statusEl.value = task.status;
+  statusEl.dataset.previous = task.status;
+  styleStatusSelect(statusEl);
+
+  // Priority dropdown
+  document.getElementById('view-task-priority').value = task.priority;
+  stylePrioritySelect(
+    document.getElementById('view-prio-dot-active'),
+    document.getElementById('view-prio-label-active'),
+    task.priority
+  );
+
+  // Description
+  const descSection = document.getElementById('view-description-section');
+  const descEl = document.getElementById('view-description');
+  if (task.description && task.description.trim()) {
+    descEl.textContent = task.description;
+    descSection.classList.remove('is-empty');
+  } else {
+    descSection.classList.add('is-empty');
+  }
+
+  // Solution
+  const solSection = document.getElementById('view-solution-section');
+  const solEl = document.getElementById('view-solution');
+  if (task.solution && task.solution.trim()) {
+    solEl.textContent = task.solution;
+    solSection.classList.remove('is-empty');
+  } else {
+    solSection.classList.add('is-empty');
+  }
+
+  // Meta row: due date + tags
+  const metaRow = document.getElementById('view-meta-row');
+  metaRow.innerHTML = '';
+  let hasMeta = false;
+
+  const due = dueDateInfo(task.dueDate);
+  if (due) {
+    const pill = document.createElement('span');
+    pill.className = `view-meta-pill ${due.cls}`;
+    pill.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
+    pill.appendChild(document.createTextNode(' ' + due.text));
+    metaRow.appendChild(pill);
+    hasMeta = true;
+  }
+
+  if (task.tags && task.tags.length > 0) {
+    task.tags.forEach(tag => {
+      const pill = document.createElement('span');
+      pill.className = 'tag-pill';
+      pill.style.background = tagBg(tag);
+      pill.textContent = tag;
+      metaRow.appendChild(pill);
+    });
+    hasMeta = true;
+  }
+
+  metaRow.classList.toggle('is-empty', !hasMeta);
+
+  // Reset history collapsed state on each open
+  viewHistoryExpanded = false;
+  document.getElementById('view-history-toggle').classList.remove('expanded');
+  document.getElementById('view-history-list').classList.remove('expanded');
+}
+
+async function closeTaskViewModal() {
+  currentViewTaskId = null;
+  document.getElementById('task-view-overlay').classList.add('hidden');
+}
+
+async function renderViewAttachments(taskId) {
+  // Implemented in Task 6
+  document.getElementById('view-attachments-section').classList.add('is-empty');
+}
+
+async function renderViewHistory(taskId) {
+  // Implemented in Task 6
+  document.getElementById('view-history-count').textContent = 'History (0)';
 }
 
 function styleStatusSelect(selectEl) {
@@ -1511,6 +1618,11 @@ function setupEventListeners() {
   });
   document.getElementById('modal-overlay').addEventListener('click', e => {
     if (e.target === document.getElementById('modal-overlay')) closeTaskModal();
+  });
+  // ---- View modal: close button + backdrop ----
+  document.getElementById('view-close-btn').addEventListener('click', closeTaskViewModal);
+  document.getElementById('task-view-overlay').addEventListener('click', e => {
+    if (e.target === document.getElementById('task-view-overlay')) closeTaskViewModal();
   });
 
   // Auto-save: title
