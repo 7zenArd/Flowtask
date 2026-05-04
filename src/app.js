@@ -1835,8 +1835,10 @@ function setupEventListeners() {
   document.getElementById('view-edit-btn').addEventListener('click', async () => {
     if (!currentViewTaskId) return;
     const taskId = currentViewTaskId;
+    showPageOverlay();
     await closeTaskViewModal();
     await openTaskModal(taskId);
+    // openTaskModal calls hidePageOverlay() internally on success
   });
 
   // ---- View modal: Delete button ----
