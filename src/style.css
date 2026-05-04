@@ -617,6 +617,8 @@ svg { display: block; flex-shrink: 0; }
 }
 .modal-overlay.hidden { display: none; }
 
+#confirm-overlay { z-index: 1500; }
+
 @keyframes overlay-in {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -1396,6 +1398,10 @@ kbd {
    TASK VIEW MODAL
 ============================================================ */
 .is-empty { display: none !important; }
+
+.modal-view {
+  max-height: calc(100vh - 120px);
+}
 
 .modal-view-body {
   display: flex;
