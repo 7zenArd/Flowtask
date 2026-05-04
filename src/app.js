@@ -713,12 +713,11 @@ function updateStatusSelectStyle() {
 
 function updatePrioritySelectStyle() {
   const val  = document.getElementById('task-priority').value;
-  const meta = PRIORITY_META[val];
-  if (!meta) return;
+  const meta = PRIORITY_META[val] || PRIORITY_META['medium'];
   const dot   = document.getElementById('prio-dot-active');
   const label = document.getElementById('prio-label-active');
-  if (dot)   dot.style.background = meta.color;
-  if (label) label.textContent    = meta.label;
+  if (dot)   dot.style.backgroundColor = meta.color;
+  if (label) label.textContent         = meta.label;
 }
 
 function renderTagsPreview(tags) {

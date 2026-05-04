@@ -219,7 +219,7 @@
         </div>
         <div class="select-wrap" id="priority-select-wrap">
           <button type="button" id="priority-select-btn" class="styled-select priority-select prio-btn">
-            <span class="prio-dot" id="prio-dot-active"></span>
+            <span class="prio-dot" id="prio-dot-active" style="background-color:#f59e0b"></span>
             <span id="prio-label-active">Medium</span>
           </button>
           <div id="priority-dropdown" class="prio-dropdown hidden">
@@ -423,20 +423,49 @@
       <button id="auth-tab-register" class="auth-tab">Create Account</button>
     </div>
     <div class="auth-form">
-      <input type="email" id="auth-email" class="auth-input" placeholder="Email address" autocomplete="email">
-      <div class="auth-password-wrap">
-        <input type="password" id="auth-password" class="auth-input" placeholder="Password" autocomplete="current-password">
-        <button type="button" id="auth-toggle-password" class="auth-eye-btn" title="Show/hide password" tabindex="-1">
-          <svg id="eye-icon-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
-          </svg>
-          <svg id="eye-icon-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
-            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>
-          </svg>
-        </button>
+
+      <!-- Main sign-in / register fields -->
+      <div id="auth-main-fields">
+        <input type="email" id="auth-email" class="auth-input" placeholder="Email address" autocomplete="email">
+        <div class="auth-password-wrap">
+          <input type="password" id="auth-password" class="auth-input" placeholder="Password" autocomplete="current-password">
+          <button type="button" id="auth-toggle-password" class="auth-eye-btn" title="Show/hide password" tabindex="-1">
+            <svg id="eye-icon-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+            </svg>
+            <svg id="eye-icon-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+          </button>
+        </div>
+        <div id="auth-forgot-link-wrap" class="auth-forgot-wrap">
+          <button type="button" id="auth-forgot-link" class="auth-link">Forgot password?</button>
+        </div>
+        <div id="auth-error" class="auth-error" style="display:none"></div>
+        <button id="auth-submit-btn" class="btn btn-primary btn-full">Sign In</button>
       </div>
-      <div id="auth-error" class="auth-error" style="display:none"></div>
-      <button id="auth-submit-btn" class="btn btn-primary btn-full">Sign In</button>
+
+      <!-- Set new password section (shown after clicking reset link in email) -->
+      <div id="auth-newpass-section" class="hidden">
+        <p class="auth-reset-hint">Choose a new password for your account.</p>
+        <input type="password" id="auth-newpass-input" class="auth-input" placeholder="New password" autocomplete="new-password" minlength="6">
+        <input type="password" id="auth-newpass-confirm" class="auth-input" placeholder="Confirm new password" autocomplete="new-password">
+        <div id="auth-newpass-error" class="auth-error" style="display:none"></div>
+        <button id="auth-newpass-btn" class="btn btn-primary btn-full">Set New Password</button>
+      </div>
+
+      <!-- Forgot password section (hidden by default) -->
+      <div id="auth-forgot-section" class="hidden">
+        <p class="auth-reset-hint">Enter your email and we'll send you a reset link.</p>
+        <input type="email" id="auth-reset-email" class="auth-input" placeholder="Email address" autocomplete="email">
+        <div id="auth-reset-success" class="auth-reset-success hidden">
+          Check your inbox — a reset link has been sent.
+        </div>
+        <div id="auth-reset-error" class="auth-error" style="display:none"></div>
+        <button id="auth-reset-btn" class="btn btn-primary btn-full">Send Reset Link</button>
+        <button type="button" id="auth-back-link" class="auth-link auth-link-center">← Back to Sign In</button>
+      </div>
+
     </div>
   </div>
 </div>
