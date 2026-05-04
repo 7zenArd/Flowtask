@@ -45,6 +45,9 @@ const state = {
 };
 
 let currentTaskId  = null;  // open task in detail modal
+let currentViewTaskId = null;        // open task in view modal
+let lightboxImages = [];
+let lightboxIndex = 0;
 let pendingDelTask = null;  // task pending confirmation delete
 let saveTimer      = null;
 let pendingSave    = {};
@@ -428,7 +431,7 @@ function createCardElement(task) {
   card.appendChild(footer);
 
   // Click to open modal
-  card.addEventListener('click', () => openTaskModal(task.id));
+  card.addEventListener('click', () => openTaskViewModal(task.id));
 
   // Drag events
   card.addEventListener('dragstart', onCardDragStart);
@@ -702,22 +705,307 @@ async function flushTaskSave() {
   await renderTaskHistory(currentTaskId);
 }
 
-function updateStatusSelectStyle() {
-  const sel = document.getElementById('task-status');
+async function applyStatusChange(taskId, newStatus) {
+  const task = await DB.tasks.get(taskId);
+  if (!task) return null;
+  if (task.status === newStatus) return task;
+  const oldStatus = task.status;
+  task.status = newStatus;
+  task.updatedAt = new Date().toISOString();
+  if (newStatus === 'done') task.completedAt = task.completedAt || new Date().toISOString();
+  else task.completedAt = null;
+  await DB.tasks.put(task);
+  const action = newStatus === 'done' ? 'completed' : oldStatus === 'done' ? 'reopened' : 'moved';
+  await DB.history.add({ taskId, action, field: 'status', oldValue: oldStatus, newValue: newStatus });
+  renderKanban();
+  return task;
+}
+
+async function applyPriorityChange(taskId, newPriority) {
+  const task = await DB.tasks.get(taskId);
+  if (!task) return null;
+  if (task.priority === newPriority) return task;
+  const oldPriority = task.priority;
+  task.priority = newPriority;
+  task.updatedAt = new Date().toISOString();
+  await DB.tasks.put(task);
+  await DB.history.add({ taskId, action: 'updated', field: 'priority', oldValue: oldPriority, newValue: newPriority });
+  renderKanban();
+  return task;
+}
+
+// ============================================================
+// TASK VIEW MODAL
+// ============================================================
+async function openTaskViewModal(taskId) {
+  currentViewTaskId = taskId;
+  showLoading();
+  try {
+    const task = await DB.tasks.get(taskId);
+    if (!task) { currentViewTaskId = null; return; }
+    renderViewModal(task);
+    await renderViewAttachments(taskId);
+    await renderViewHistory(taskId);
+    document.getElementById('task-view-overlay').classList.remove('hidden');
+  } finally {
+    hideLoading();
+  }
+}
+
+function renderViewModal(task) {
+  // Title
+  document.getElementById('view-title').textContent = task.title || 'Untitled';
+
+  // Status dropdown — track previous for rollback
+  const statusEl = document.getElementById('view-task-status');
+  statusEl.value = task.status;
+  statusEl.dataset.previous = task.status;
+  styleStatusSelect(statusEl);
+
+  // Priority dropdown
+  document.getElementById('view-task-priority').value = task.priority;
+  stylePrioritySelect(
+    document.getElementById('view-prio-dot-active'),
+    document.getElementById('view-prio-label-active'),
+    task.priority
+  );
+
+  // Description
+  const descSection = document.getElementById('view-description-section');
+  const descEl = document.getElementById('view-description');
+  if (task.description && task.description.trim()) {
+    descEl.textContent = task.description;
+    descSection.classList.remove('is-empty');
+  } else {
+    descSection.classList.add('is-empty');
+  }
+
+  // Solution
+  const solSection = document.getElementById('view-solution-section');
+  const solEl = document.getElementById('view-solution');
+  if (task.solution && task.solution.trim()) {
+    solEl.textContent = task.solution;
+    solSection.classList.remove('is-empty');
+  } else {
+    solSection.classList.add('is-empty');
+  }
+
+  // Due Date (sidebar)
+  const dueSection = document.getElementById('view-due-section');
+  const duePill = document.getElementById('view-due-pill');
+  duePill.innerHTML = '';
+  const due = dueDateInfo(task.dueDate);
+  if (due) {
+    const pill = document.createElement('span');
+    pill.className = `view-meta-pill ${due.cls}`;
+    pill.textContent = due.text;
+    duePill.appendChild(pill);
+    dueSection.classList.remove('is-empty');
+  } else {
+    dueSection.classList.add('is-empty');
+  }
+
+  // Tags (sidebar)
+  const tagsSection = document.getElementById('view-tags-section');
+  const tagsList = document.getElementById('view-tags-list');
+  tagsList.innerHTML = '';
+  if (task.tags && task.tags.length > 0) {
+    task.tags.forEach(tag => {
+      const pill = document.createElement('span');
+      pill.className = 'tag-pill';
+      pill.style.background = tagBg(tag);
+      pill.textContent = tag;
+      tagsList.appendChild(pill);
+    });
+    tagsSection.classList.remove('is-empty');
+  } else {
+    tagsSection.classList.add('is-empty');
+  }
+}
+
+async function closeTaskViewModal() {
+  currentViewTaskId = null;
+  document.getElementById('task-view-overlay').classList.add('hidden');
+}
+
+async function renderViewAttachments(taskId) {
+  const section   = document.getElementById('view-attachments-section');
+  const filesEl   = document.getElementById('view-attachments-files');
+  const imagesEl  = document.getElementById('view-attachments-images');
+  filesEl.innerHTML  = '';
+  imagesEl.innerHTML = '';
+
+  const attachments = await DB.attachments.getByTask(taskId);
+  if (attachments.length === 0) {
+    section.classList.add('is-empty');
+    return;
+  }
+  section.classList.remove('is-empty');
+
+  const images = attachments.filter(a => a.mimeType.startsWith('image/'));
+  const files  = attachments.filter(a => !a.mimeType.startsWith('image/'));
+
+  // Non-image cards (top)
+  files.forEach(att => {
+    const card = document.createElement('div');
+    card.className = 'view-file-card';
+
+    const icon = document.createElement('div');
+    icon.className = 'view-file-icon';
+    icon.textContent = fileTypeIcon(att.mimeType);
+
+    const info = document.createElement('div');
+    info.className = 'view-file-info';
+    const name = document.createElement('div');
+    name.className = 'view-file-name';
+    name.textContent = att.fileName;
+    name.title = att.fileName;
+    const size = document.createElement('div');
+    size.className = 'view-file-size';
+    size.textContent = formatFileSize(att.size);
+    info.appendChild(name);
+    info.appendChild(size);
+
+    const dlBtn = document.createElement('button');
+    dlBtn.className = 'icon-btn';
+    dlBtn.title = 'Download';
+    dlBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+    dlBtn.addEventListener('click', () => downloadAttachment(att));
+
+    card.appendChild(icon);
+    card.appendChild(info);
+    card.appendChild(dlBtn);
+    filesEl.appendChild(card);
+  });
+
+  // Image previews (bottom, full-width vertical stack)
+  const imageUrls = images.map(att => att.signedUrl);
+  images.forEach((att, idx) => {
+    const img = document.createElement('img');
+    img.src = att.signedUrl;
+    img.alt = att.fileName;
+    img.loading = 'lazy';
+    img.addEventListener('error', () => {
+      img.alt = 'Image unavailable';
+      img.style.cursor = 'default';
+      img.dataset.broken = '1';
+    });
+    img.addEventListener('click', () => {
+      if (img.dataset.broken) return;
+      openLightbox(imageUrls, idx);
+    });
+    imagesEl.appendChild(img);
+  });
+}
+
+async function renderViewHistory(taskId) {
+  const list = document.getElementById('view-history-list');
+  const countEl = document.getElementById('view-history-count');
+  list.innerHTML = '';
+  const history = await DB.history.getByTask(taskId);
+  countEl.textContent = `(${history.length})`;
+
+  if (history.length === 0) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'color:var(--text-3);font-size:0.78rem;text-align:center;padding:8px 0';
+    empty.textContent = 'No history yet';
+    list.appendChild(empty);
+    return;
+  }
+
+  history.forEach(h => {
+    const meta = ACTION_META[h.action] || { icon: '○', label: h.action, color: '#94a3b8' };
+    const item = document.createElement('div');
+    item.className = 'history-item';
+
+    const dot = document.createElement('div');
+    dot.className = 'history-dot';
+    dot.style.background = meta.color;
+
+    const content = document.createElement('div');
+    content.className = 'history-content';
+
+    const action = document.createElement('div');
+    action.className = 'history-action';
+    action.textContent = `${meta.icon} ${meta.label}`;
+
+    const time = document.createElement('div');
+    time.className = 'history-time';
+    time.textContent = formatRelativeTime(h.timestamp);
+
+    content.appendChild(action);
+    if (h.field && h.field !== 'order' && h.oldValue !== null && h.newValue !== null) {
+      const detail = document.createElement('div');
+      detail.className = 'history-detail';
+      const ov = String(Array.isArray(h.oldValue) ? h.oldValue.join(', ') : h.oldValue);
+      const nv = String(Array.isArray(h.newValue) ? h.newValue.join(', ') : h.newValue);
+      detail.textContent = `${h.field}: ${ov.slice(0,20)} → ${nv.slice(0,20)}`;
+      content.appendChild(detail);
+    }
+    content.appendChild(time);
+
+    item.appendChild(dot);
+    item.appendChild(content);
+    list.appendChild(item);
+  });
+}
+
+
+function openLightbox(images, index) {
+  if (!images || images.length === 0) return;
+  lightboxImages = images;
+  lightboxIndex = Math.max(0, Math.min(index, images.length - 1));
+  const img = document.getElementById('lightbox-img');
+  img.src = lightboxImages[lightboxIndex];
+  const multi = lightboxImages.length > 1;
+  document.getElementById('lightbox-prev').classList.toggle('hidden', !multi);
+  document.getElementById('lightbox-next').classList.toggle('hidden', !multi);
+  document.getElementById('lightbox-overlay').classList.remove('hidden');
+}
+
+function closeLightbox() {
+  document.getElementById('lightbox-overlay').classList.add('hidden');
+  document.getElementById('lightbox-img').src = '';
+  lightboxImages = [];
+  lightboxIndex = 0;
+}
+
+function lightboxPrev() {
+  if (lightboxImages.length < 2) return;
+  lightboxIndex = (lightboxIndex - 1 + lightboxImages.length) % lightboxImages.length;
+  document.getElementById('lightbox-img').src = lightboxImages[lightboxIndex];
+}
+
+function lightboxNext() {
+  if (lightboxImages.length < 2) return;
+  lightboxIndex = (lightboxIndex + 1) % lightboxImages.length;
+  document.getElementById('lightbox-img').src = lightboxImages[lightboxIndex];
+}
+
+function styleStatusSelect(selectEl) {
   const colors = {
     backlog: '#64748b', todo: '#3b82f6', 'in-progress': '#f59e0b', done: '#22c55e'
   };
-  sel.style.borderColor = colors[sel.value] || '';
-  sel.style.color = colors[sel.value] || '';
+  selectEl.style.borderColor = colors[selectEl.value] || '';
+  selectEl.style.color = colors[selectEl.value] || '';
+}
+
+function updateStatusSelectStyle() {
+  styleStatusSelect(document.getElementById('task-status'));
+}
+
+function stylePrioritySelect(dotEl, labelEl, value) {
+  const meta = PRIORITY_META[value] || PRIORITY_META['medium'];
+  if (dotEl)   dotEl.style.backgroundColor = meta.color;
+  if (labelEl) labelEl.textContent         = meta.label;
 }
 
 function updatePrioritySelectStyle() {
-  const val  = document.getElementById('task-priority').value;
-  const meta = PRIORITY_META[val] || PRIORITY_META['medium'];
-  const dot   = document.getElementById('prio-dot-active');
-  const label = document.getElementById('prio-label-active');
-  if (dot)   dot.style.backgroundColor = meta.color;
-  if (label) label.textContent         = meta.label;
+  stylePrioritySelect(
+    document.getElementById('prio-dot-active'),
+    document.getElementById('prio-label-active'),
+    document.getElementById('task-priority').value
+  );
 }
 
 function renderTagsPreview(tags) {
@@ -992,7 +1280,7 @@ async function renderActivityLog() {
     titleEl.textContent = taskTitle;
     if (taskMap[h.taskId]) {
       titleEl.style.cursor = 'pointer';
-      titleEl.addEventListener('click', () => openTaskModal(h.taskId));
+      titleEl.addEventListener('click', () => openTaskViewModal(h.taskId));
     }
 
     const detail = document.createElement('div');
@@ -1119,7 +1407,7 @@ function renderUpcoming(allTasks) {
     const due = dueDateInfo(task.dueDate);
     const item = document.createElement('div');
     item.className = 'upcoming-item';
-    item.addEventListener('click', () => openTaskModal(task.id));
+    item.addEventListener('click', () => openTaskViewModal(task.id));
 
     const dot = document.createElement('div');
     dot.className = 'upcoming-priority-dot';
@@ -1407,7 +1695,8 @@ async function confirmDelete() {
   try {
     const id = pendingDelTask;
     closeDeleteConfirm();
-    await closeTaskModal();
+    if (currentTaskId === id) await closeTaskModal();
+    if (currentViewTaskId === id) await closeTaskViewModal();
     await deleteTask(id);
   } finally {
     hideLoading();
@@ -1474,6 +1763,96 @@ function setupEventListeners() {
   });
   document.getElementById('modal-overlay').addEventListener('click', e => {
     if (e.target === document.getElementById('modal-overlay')) closeTaskModal();
+  });
+  // ---- View modal: close button + backdrop ----
+  document.getElementById('view-close-btn').addEventListener('click', closeTaskViewModal);
+  document.getElementById('task-view-overlay').addEventListener('click', e => {
+    if (e.target === document.getElementById('task-view-overlay')) closeTaskViewModal();
+  });
+  // ---- View modal: status dropdown ----
+  // `dataset.previous` is set in renderViewModal before any change fires.
+  // We read it BEFORE updating because the browser already mutated `.value` by the time `change` fires.
+  const viewStatusEl = document.getElementById('view-task-status');
+  viewStatusEl.addEventListener('change', async () => {
+    if (!currentViewTaskId) return;
+    const newValue = viewStatusEl.value;
+    const previous = viewStatusEl.dataset.previous;
+    try {
+      await applyStatusChange(currentViewTaskId, newValue);
+      styleStatusSelect(viewStatusEl);
+      viewStatusEl.dataset.previous = newValue;
+      // History is always visible — re-render to show new entry
+      await renderViewHistory(currentViewTaskId);
+    } catch (err) {
+      console.error('Failed to update status:', err);
+      alert('Failed to update status. Please try again.');
+      viewStatusEl.value = previous;
+      styleStatusSelect(viewStatusEl);
+    }
+  });
+
+  // ---- View modal: priority dropdown ----
+  const viewPrioBtn = document.getElementById('view-priority-select-btn');
+  const viewPrioMenu = document.getElementById('view-priority-dropdown');
+
+  viewPrioBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    viewPrioMenu.classList.toggle('hidden');
+  });
+
+  document.addEventListener('click', e => {
+    if (!viewPrioMenu.contains(e.target) && e.target !== viewPrioBtn) {
+      viewPrioMenu.classList.add('hidden');
+    }
+  });
+
+  viewPrioMenu.querySelectorAll('.prio-option').forEach(opt => {
+    opt.addEventListener('click', async e => {
+      e.stopPropagation();
+      if (!currentViewTaskId) return;
+      const newValue = opt.dataset.value;
+      const hidden = document.getElementById('view-task-priority');
+      const previous = hidden.value;
+      viewPrioMenu.classList.add('hidden');
+      try {
+        await applyPriorityChange(currentViewTaskId, newValue);
+        hidden.value = newValue;
+        stylePrioritySelect(
+          document.getElementById('view-prio-dot-active'),
+          document.getElementById('view-prio-label-active'),
+          newValue
+        );
+        await renderViewHistory(currentViewTaskId);
+      } catch (err) {
+        console.error('Failed to update priority:', err);
+        alert('Failed to update priority. Please try again.');
+        // hidden.value remained previous; styling still old, no rollback needed
+      }
+    });
+  });
+
+  // ---- View modal: Edit button ----
+  document.getElementById('view-edit-btn').addEventListener('click', async () => {
+    if (!currentViewTaskId) return;
+    const taskId = currentViewTaskId;
+    showPageOverlay();
+    await closeTaskViewModal();
+    await openTaskModal(taskId);
+    // openTaskModal calls hidePageOverlay() internally on success
+  });
+
+  // ---- View modal: Delete button ----
+  document.getElementById('view-delete-btn').addEventListener('click', () => {
+    if (!currentViewTaskId) return;
+    showDeleteConfirm(currentViewTaskId);
+  });
+
+  // ---- Lightbox ----
+  document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
+  document.getElementById('lightbox-prev').addEventListener('click', lightboxPrev);
+  document.getElementById('lightbox-next').addEventListener('click', lightboxNext);
+  document.getElementById('lightbox-overlay').addEventListener('click', e => {
+    if (e.target === document.getElementById('lightbox-overlay')) closeLightbox();
   });
 
   // Auto-save: title
@@ -1598,7 +1977,9 @@ function setupEventListeners() {
     const active = document.activeElement;
     const typing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
     const modalOpen = !document.getElementById('modal-overlay').classList.contains('hidden')
-                   || !document.getElementById('quick-add-overlay').classList.contains('hidden');
+                   || !document.getElementById('quick-add-overlay').classList.contains('hidden')
+                   || !document.getElementById('task-view-overlay').classList.contains('hidden')
+                   || !document.getElementById('lightbox-overlay').classList.contains('hidden');
 
     // Ctrl+S / Cmd+S — save task from anywhere, even while typing
     if ((e.ctrlKey || e.metaKey) && e.key === 's') {
@@ -1612,6 +1993,9 @@ function setupEventListeners() {
     }
 
     if (e.key === 'Escape') {
+      if (!document.getElementById('lightbox-overlay').classList.contains('hidden')) {
+        closeLightbox(); return;
+      }
       if (!document.getElementById('help-overlay').classList.contains('hidden')) {
         document.getElementById('help-overlay').classList.add('hidden'); return;
       }
@@ -1621,10 +2005,26 @@ function setupEventListeners() {
       if (!document.getElementById('quick-add-overlay').classList.contains('hidden')) {
         closeQuickAdd(); return;
       }
+      if (!document.getElementById('task-view-overlay').classList.contains('hidden')) {
+        closeTaskViewModal(); return;
+      }
       if (!document.getElementById('modal-overlay').classList.contains('hidden')) {
         closeTaskModal(); return;
       }
       if (state.search) { clearAllFilters(); return; }
+    }
+
+    if (!document.getElementById('lightbox-overlay').classList.contains('hidden')) {
+      if (e.key === 'ArrowLeft')  { lightboxPrev(); return; }
+      if (e.key === 'ArrowRight') { lightboxNext(); return; }
+    }
+
+    if (!document.getElementById('task-view-overlay').classList.contains('hidden')) {
+      if ((e.key === 'e' || e.key === 'E') && !typing) {
+        e.preventDefault();
+        document.getElementById('view-edit-btn').click();
+        return;
+      }
     }
 
     if (typing || modalOpen) return;
