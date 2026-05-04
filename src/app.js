@@ -712,8 +712,13 @@ function updateStatusSelectStyle() {
 }
 
 function updatePrioritySelectStyle() {
-  const sel = document.getElementById('task-priority');
-  sel.style.color = PRIORITY_META[sel.value]?.color || '';
+  const val  = document.getElementById('task-priority').value;
+  const meta = PRIORITY_META[val];
+  if (!meta) return;
+  const dot   = document.getElementById('prio-dot-active');
+  const label = document.getElementById('prio-label-active');
+  if (dot)   dot.style.background = meta.color;
+  if (label) label.textContent    = meta.label;
 }
 
 function renderTagsPreview(tags) {
@@ -1495,12 +1500,28 @@ function setupEventListeners() {
     flushTaskSave();
   });
 
-  // Immediate save: priority
-  document.getElementById('task-priority').addEventListener('change', e => {
-    scheduleTaskSave('priority', e.target.value);
-    updatePrioritySelectStyle();
-    clearTimeout(saveTimer);
-    flushTaskSave();
+  // Custom priority dropdown
+  const prioBtn      = document.getElementById('priority-select-btn');
+  const prioDropdown = document.getElementById('priority-dropdown');
+  const prioInput    = document.getElementById('task-priority');
+
+  prioBtn.addEventListener('click', () => prioDropdown.classList.toggle('hidden'));
+
+  prioDropdown.querySelectorAll('.prio-option').forEach(opt => {
+    opt.addEventListener('click', () => {
+      prioInput.value = opt.dataset.value;
+      prioDropdown.classList.add('hidden');
+      updatePrioritySelectStyle();
+      scheduleTaskSave('priority', opt.dataset.value);
+      clearTimeout(saveTimer);
+      flushTaskSave();
+    });
+  });
+
+  document.addEventListener('click', e => {
+    if (!prioBtn.contains(e.target) && !prioDropdown.contains(e.target)) {
+      prioDropdown.classList.add('hidden');
+    }
   });
 
   // Immediate save: due date

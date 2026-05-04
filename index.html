@@ -217,13 +217,18 @@
             <option value="done">Done</option>
           </select>
         </div>
-        <div class="select-wrap">
-          <select id="task-priority" class="styled-select priority-select">
-            <option value="low">● Low</option>
-            <option value="medium">● Medium</option>
-            <option value="high">● High</option>
-            <option value="urgent">● Urgent</option>
-          </select>
+        <div class="select-wrap" id="priority-select-wrap">
+          <button type="button" id="priority-select-btn" class="styled-select priority-select prio-btn">
+            <span class="prio-dot" id="prio-dot-active"></span>
+            <span id="prio-label-active">Medium</span>
+          </button>
+          <div id="priority-dropdown" class="prio-dropdown hidden">
+            <button type="button" class="prio-option" data-value="low">    <span class="prio-dot" style="background:#22c55e"></span>Low    </button>
+            <button type="button" class="prio-option" data-value="medium"> <span class="prio-dot" style="background:#f59e0b"></span>Medium </button>
+            <button type="button" class="prio-option" data-value="high">   <span class="prio-dot" style="background:#f97316"></span>High   </button>
+            <button type="button" class="prio-option" data-value="urgent"> <span class="prio-dot" style="background:#ef4444"></span>Urgent </button>
+          </div>
+          <input type="hidden" id="task-priority" value="medium">
         </div>
       </div>
       <div class="modal-header-right">
