@@ -1434,9 +1434,7 @@ function setupEventListeners() {
   // ---- Modal: task detail ----
   document.getElementById('close-modal-btn').addEventListener('click', closeTaskModal);
   document.getElementById('save-task-btn').addEventListener('click', async () => {
-    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
-    await flushTaskSave();
-    showSavedIndicator();
+    await closeTaskModal();
   });
   document.getElementById('modal-overlay').addEventListener('click', e => {
     if (e.target === document.getElementById('modal-overlay')) closeTaskModal();
