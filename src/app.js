@@ -1989,7 +1989,9 @@ function setupEventListeners() {
     const active = document.activeElement;
     const typing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
     const modalOpen = !document.getElementById('modal-overlay').classList.contains('hidden')
-                   || !document.getElementById('quick-add-overlay').classList.contains('hidden');
+                   || !document.getElementById('quick-add-overlay').classList.contains('hidden')
+                   || !document.getElementById('task-view-overlay').classList.contains('hidden')
+                   || !document.getElementById('lightbox-overlay').classList.contains('hidden');
 
     // Ctrl+S / Cmd+S — save task from anywhere, even while typing
     if ((e.ctrlKey || e.metaKey) && e.key === 's') {
@@ -2003,6 +2005,9 @@ function setupEventListeners() {
     }
 
     if (e.key === 'Escape') {
+      if (!document.getElementById('lightbox-overlay').classList.contains('hidden')) {
+        closeLightbox(); return;
+      }
       if (!document.getElementById('help-overlay').classList.contains('hidden')) {
         document.getElementById('help-overlay').classList.add('hidden'); return;
       }
@@ -2012,10 +2017,26 @@ function setupEventListeners() {
       if (!document.getElementById('quick-add-overlay').classList.contains('hidden')) {
         closeQuickAdd(); return;
       }
+      if (!document.getElementById('task-view-overlay').classList.contains('hidden')) {
+        closeTaskViewModal(); return;
+      }
       if (!document.getElementById('modal-overlay').classList.contains('hidden')) {
         closeTaskModal(); return;
       }
       if (state.search) { clearAllFilters(); return; }
+    }
+
+    if (!document.getElementById('lightbox-overlay').classList.contains('hidden')) {
+      if (e.key === 'ArrowLeft')  { lightboxPrev(); return; }
+      if (e.key === 'ArrowRight') { lightboxNext(); return; }
+    }
+
+    if (!document.getElementById('task-view-overlay').classList.contains('hidden')) {
+      if ((e.key === 'e' || e.key === 'E') && !typing) {
+        e.preventDefault();
+        document.getElementById('view-edit-btn').click();
+        return;
+      }
     }
 
     if (typing || modalOpen) return;
