@@ -74,6 +74,13 @@ function _setupForms() {
   const submitBtn   = document.getElementById('auth-submit-btn');
   let mode = 'login';
 
+  // Pre-fill last used email
+  const savedEmail = localStorage.getItem('flowtask_last_email');
+  if (savedEmail) {
+    document.getElementById('auth-email').value = savedEmail;
+    setTimeout(() => document.getElementById('auth-password').focus(), 50);
+  }
+
   // Show/hide password toggle
   document.getElementById('auth-toggle-password').addEventListener('click', () => {
     const input   = document.getElementById('auth-password');
@@ -119,7 +126,7 @@ function _setupForms() {
       } else {
         await signUp(email, password);
       }
-      // Session sekarang aktif — reload agar main.js memulai ulang dengan session baru
+      localStorage.setItem('flowtask_last_email', email);
       window.location.reload();
     } catch (err) {
       _showAuthError(err.message);
