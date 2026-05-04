@@ -1,5 +1,6 @@
 import { DB } from './db.js';
 import { signOut } from './auth.js';
+import { showLoading, hideLoading } from './loading.js';
 
 // ============================================================
 // app.js — Flowtask application logic
@@ -154,24 +155,26 @@ function showSavedIndicator() {
 // INIT
 // ============================================================
 export async function init() {
-  await DB.init();
+  showLoading();
+  try {
+    await DB.init();
 
-  // Restore theme
-  const theme = await DB.settings.get('theme');
-  if (theme) applyTheme(theme, false);
+    const theme = await DB.settings.get('theme');
+    if (theme) applyTheme(theme, false);
 
-  // Restore last view
-  const lastView = await DB.settings.get('lastView');
-  if (lastView) state.currentView = lastView;
+    const lastView = await DB.settings.get('lastView');
+    if (lastView) state.currentView = lastView;
 
-  // Restore sidebar state
-  const sidebarState = await DB.settings.get('sidebarOpen');
-  if (sidebarState !== null) state.sidebarOpen = sidebarState;
-  updateSidebarDOM();
+    const sidebarState = await DB.settings.get('sidebarOpen');
+    if (sidebarState !== null) state.sidebarOpen = sidebarState;
+    updateSidebarDOM();
 
-  setupEventListeners();
-  await switchView(state.currentView);
-  await updateTagFilters();
+    setupEventListeners();
+    await switchView(state.currentView);
+    await updateTagFilters();
+  } finally {
+    hideLoading();
+  }
 }
 
 // ============================================================
@@ -189,9 +192,14 @@ async function switchView(view) {
   const viewEl = document.getElementById(`view-${view}`);
   if (viewEl) viewEl.classList.add('active');
 
-  if (view === 'kanban')    await renderKanban();
-  if (view === 'dashboard') await renderDashboard();
-  if (view === 'activity')  await renderActivityLog();
+  showLoading();
+  try {
+    if (view === 'kanban')    await renderKanban();
+    if (view === 'dashboard') await renderDashboard();
+    if (view === 'activity')  await renderActivityLog();
+  } finally {
+    hideLoading();
+  }
 }
 
 // ============================================================
@@ -534,11 +542,12 @@ async function createTask(status = 'todo', title = '', priority = 'medium') {
 }
 
 async function moveTask(taskId, targetStatus, beforeId) {
+  showLoading();
   const [task, tasksInCol] = await Promise.all([
     DB.tasks.get(taskId),
     DB.tasks.getByStatus(targetStatus),
   ]);
-  if (!task) return;
+  if (!task) { hideLoading(); return; }
 
   const others = tasksInCol.filter(t => t.id !== taskId);
   let newOrder;
@@ -577,6 +586,7 @@ async function moveTask(taskId, targetStatus, beforeId) {
   }
 
   await renderKanban();
+  hideLoading();
 }
 
 async function deleteTask(taskId) {
@@ -595,27 +605,31 @@ async function deleteTask(taskId) {
 async function openTaskModal(taskId) {
   await flushTaskSave();
   currentTaskId = taskId;
+  showLoading();
+  try {
+    const task = await DB.tasks.get(taskId);
+    if (!task) { currentTaskId = null; return; }
 
-  const task = await DB.tasks.get(taskId);
-  if (!task) { currentTaskId = null; return; }
+    document.getElementById('task-title-input').value       = task.title || '';
+    document.getElementById('task-description-input').value = task.description || '';
+    document.getElementById('task-solution-input').value    = task.solution || '';
+    document.getElementById('task-status').value            = task.status;
+    document.getElementById('task-priority').value          = task.priority;
+    document.getElementById('task-due-date-input').value    = task.dueDate || '';
+    document.getElementById('task-tags-input').value        = (task.tags || []).join(', ');
 
-  document.getElementById('task-title-input').value       = task.title || '';
-  document.getElementById('task-description-input').value = task.description || '';
-  document.getElementById('task-solution-input').value    = task.solution || '';
-  document.getElementById('task-status').value            = task.status;
-  document.getElementById('task-priority').value          = task.priority;
-  document.getElementById('task-due-date-input').value    = task.dueDate || '';
-  document.getElementById('task-tags-input').value        = (task.tags || []).join(', ');
+    updateStatusSelectStyle();
+    updatePrioritySelectStyle();
+    renderTagsPreview(task.tags || []);
 
-  updateStatusSelectStyle();
-  updatePrioritySelectStyle();
-  renderTagsPreview(task.tags || []);
+    await renderAttachments(taskId);
+    await renderTaskHistory(taskId);
 
-  await renderAttachments(taskId);
-  await renderTaskHistory(taskId);
-
-  document.getElementById('modal-overlay').classList.remove('hidden');
-  setTimeout(() => document.getElementById('task-title-input').focus(), 50);
+    document.getElementById('modal-overlay').classList.remove('hidden');
+    setTimeout(() => document.getElementById('task-title-input').focus(), 50);
+  } finally {
+    hideLoading();
+  }
 }
 
 async function closeTaskModal() {
@@ -733,6 +747,7 @@ async function submitQuickAdd() {
   const btn = document.getElementById('quick-add-submit');
   btn.disabled = true;
   btn.textContent = 'Creating…';
+  showLoading();
   try {
     closeQuickAdd();
     const task = await createTask(status, title, priority);
@@ -744,6 +759,7 @@ async function submitQuickAdd() {
   } finally {
     btn.disabled = false;
     btn.textContent = 'Add Task';
+    hideLoading();
   }
 }
 
@@ -812,26 +828,31 @@ async function renderAttachments(taskId) {
 }
 
 async function handleFileUpload(taskId, files) {
-  const MAX_SIZE = 50 * 1024 * 1024; // 50MB
-  for (const file of files) {
-    if (file.size > MAX_SIZE) {
-      alert(`File "${file.name}" is too large (max 50MB).`);
-      continue;
+  const MAX_SIZE = 50 * 1024 * 1024;
+  showLoading();
+  try {
+    for (const file of files) {
+      if (file.size > MAX_SIZE) {
+        alert(`File "${file.name}" is too large (max 50MB).`);
+        continue;
+      }
+      const att = {
+        id:        generateId(),
+        taskId,
+        fileName:  file.name,
+        mimeType:  file.type || 'application/octet-stream',
+        size:      file.size,
+        blob:      file,
+        createdAt: new Date().toISOString(),
+      };
+      await DB.attachments.put(att);
+      await DB.history.add({ taskId, action: 'attachment_added', field: 'attachment', oldValue: null, newValue: file.name });
     }
-    const att = {
-      id:        generateId(),
-      taskId,
-      fileName:  file.name,
-      mimeType:  file.type || 'application/octet-stream',
-      size:      file.size,
-      blob:      file,
-      createdAt: new Date().toISOString(),
-    };
-    await DB.attachments.put(att);
-    await DB.history.add({ taskId, action: 'attachment_added', field: 'attachment', oldValue: null, newValue: file.name });
+    await renderAttachments(taskId);
+    renderKanban();
+  } finally {
+    hideLoading();
   }
-  await renderAttachments(taskId);
-  renderKanban();
 }
 
 function downloadAttachment(att) {
@@ -845,12 +866,17 @@ function downloadAttachment(att) {
 }
 
 async function removeAttachment(attId, taskId) {
-  const att = await DB.attachments.get(attId);
-  if (!att) return;
-  await DB.attachments.delete(attId);
-  await DB.history.add({ taskId, action: 'attachment_removed', field: 'attachment', oldValue: att.fileName, newValue: null });
-  await renderAttachments(taskId);
-  renderKanban();
+  showLoading();
+  try {
+    const att = await DB.attachments.get(attId);
+    if (!att) return;
+    await DB.attachments.delete(attId);
+    await DB.history.add({ taskId, action: 'attachment_removed', field: 'attachment', oldValue: att.fileName, newValue: null });
+    await renderAttachments(taskId);
+    renderKanban();
+  } finally {
+    hideLoading();
+  }
 }
 
 // ============================================================
@@ -1360,10 +1386,15 @@ function closeDeleteConfirm() {
 
 async function confirmDelete() {
   if (!pendingDelTask) return;
-  const id = pendingDelTask;
-  closeDeleteConfirm();
-  await closeTaskModal();
-  await deleteTask(id);
+  showLoading();
+  try {
+    const id = pendingDelTask;
+    closeDeleteConfirm();
+    await closeTaskModal();
+    await deleteTask(id);
+  } finally {
+    hideLoading();
+  }
 }
 
 // ============================================================
