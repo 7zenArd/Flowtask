@@ -829,13 +829,132 @@ async function closeTaskViewModal() {
 }
 
 async function renderViewAttachments(taskId) {
-  // Implemented in Task 6
-  document.getElementById('view-attachments-section').classList.add('is-empty');
+  const section   = document.getElementById('view-attachments-section');
+  const filesEl   = document.getElementById('view-attachments-files');
+  const imagesEl  = document.getElementById('view-attachments-images');
+  filesEl.innerHTML  = '';
+  imagesEl.innerHTML = '';
+
+  const attachments = await DB.attachments.getByTask(taskId);
+  if (attachments.length === 0) {
+    section.classList.add('is-empty');
+    return;
+  }
+  section.classList.remove('is-empty');
+
+  const images = attachments.filter(a => a.mimeType.startsWith('image/'));
+  const files  = attachments.filter(a => !a.mimeType.startsWith('image/'));
+
+  // Non-image cards (top)
+  files.forEach(att => {
+    const card = document.createElement('div');
+    card.className = 'view-file-card';
+
+    const icon = document.createElement('div');
+    icon.className = 'view-file-icon';
+    icon.textContent = fileTypeIcon(att.mimeType);
+
+    const info = document.createElement('div');
+    info.className = 'view-file-info';
+    const name = document.createElement('div');
+    name.className = 'view-file-name';
+    name.textContent = att.fileName;
+    name.title = att.fileName;
+    const size = document.createElement('div');
+    size.className = 'view-file-size';
+    size.textContent = formatFileSize(att.size);
+    info.appendChild(name);
+    info.appendChild(size);
+
+    const dlBtn = document.createElement('button');
+    dlBtn.className = 'icon-btn';
+    dlBtn.title = 'Download';
+    dlBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+    dlBtn.addEventListener('click', () => downloadAttachment(att));
+
+    card.appendChild(icon);
+    card.appendChild(info);
+    card.appendChild(dlBtn);
+    filesEl.appendChild(card);
+  });
+
+  // Image previews (bottom, full-width vertical stack)
+  const imageUrls = images.map(att => att.signedUrl);
+  images.forEach((att, idx) => {
+    const img = document.createElement('img');
+    img.src = att.signedUrl;
+    img.alt = att.fileName;
+    img.loading = 'lazy';
+    img.addEventListener('error', () => {
+      img.alt = 'Image unavailable';
+      img.style.cursor = 'default';
+    });
+    img.addEventListener('click', () => openLightbox(imageUrls, idx));
+    imagesEl.appendChild(img);
+  });
 }
 
 async function renderViewHistory(taskId) {
-  // Implemented in Task 6
-  document.getElementById('view-history-count').textContent = 'History (0)';
+  const list = document.getElementById('view-history-list');
+  const countEl = document.getElementById('view-history-count');
+  list.innerHTML = '';
+  const history = await DB.history.getByTask(taskId);
+  countEl.textContent = `History (${history.length})`;
+
+  if (history.length === 0) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'color:var(--text-3);font-size:0.78rem;text-align:center;padding:8px 0';
+    empty.textContent = 'No history yet';
+    list.appendChild(empty);
+    return;
+  }
+
+  history.forEach(h => {
+    const meta = ACTION_META[h.action] || { icon: '○', label: h.action, color: '#94a3b8' };
+    const item = document.createElement('div');
+    item.className = 'history-item';
+
+    const dot = document.createElement('div');
+    dot.className = 'history-dot';
+    dot.style.background = meta.color;
+
+    const content = document.createElement('div');
+    content.className = 'history-content';
+
+    const action = document.createElement('div');
+    action.className = 'history-action';
+    action.textContent = `${meta.icon} ${meta.label}`;
+
+    const time = document.createElement('div');
+    time.className = 'history-time';
+    time.textContent = formatRelativeTime(h.timestamp);
+
+    content.appendChild(action);
+    if (h.field && h.field !== 'order' && h.oldValue !== null && h.newValue !== null) {
+      const detail = document.createElement('div');
+      detail.className = 'history-detail';
+      const ov = String(Array.isArray(h.oldValue) ? h.oldValue.join(', ') : h.oldValue);
+      const nv = String(Array.isArray(h.newValue) ? h.newValue.join(', ') : h.newValue);
+      detail.textContent = `${h.field}: ${ov.slice(0,20)} → ${nv.slice(0,20)}`;
+      content.appendChild(detail);
+    }
+    content.appendChild(time);
+
+    item.appendChild(dot);
+    item.appendChild(content);
+    list.appendChild(item);
+  });
+}
+
+function toggleViewHistory() {
+  viewHistoryExpanded = !viewHistoryExpanded;
+  document.getElementById('view-history-toggle').classList.toggle('expanded', viewHistoryExpanded);
+  document.getElementById('view-history-list').classList.toggle('expanded', viewHistoryExpanded);
+}
+
+function openLightbox(images, index) {
+  // Implemented in Task 8
+  console.log('openLightbox stub:', images.length, 'images, index', index);
 }
 
 function styleStatusSelect(selectEl) {
@@ -1624,6 +1743,7 @@ function setupEventListeners() {
   document.getElementById('task-view-overlay').addEventListener('click', e => {
     if (e.target === document.getElementById('task-view-overlay')) closeTaskViewModal();
   });
+  document.getElementById('view-history-toggle').addEventListener('click', toggleViewHistory);
 
   // Auto-save: title
   const titleInput = document.getElementById('task-title-input');
