@@ -47,6 +47,8 @@ const state = {
 let currentTaskId  = null;  // open task in detail modal
 let currentViewTaskId = null;        // open task in view modal
 let viewHistoryExpanded = false;     // collapsible history state
+let lightboxImages = [];
+let lightboxIndex = 0;
 let pendingDelTask = null;  // task pending confirmation delete
 let saveTimer      = null;
 let pendingSave    = {};
@@ -957,8 +959,34 @@ function toggleViewHistory() {
 }
 
 function openLightbox(images, index) {
-  // Implemented in Task 8
-  console.log('openLightbox stub:', images.length, 'images, index', index);
+  if (!images || images.length === 0) return;
+  lightboxImages = images;
+  lightboxIndex = Math.max(0, Math.min(index, images.length - 1));
+  const img = document.getElementById('lightbox-img');
+  img.src = lightboxImages[lightboxIndex];
+  const multi = lightboxImages.length > 1;
+  document.getElementById('lightbox-prev').classList.toggle('hidden', !multi);
+  document.getElementById('lightbox-next').classList.toggle('hidden', !multi);
+  document.getElementById('lightbox-overlay').classList.remove('hidden');
+}
+
+function closeLightbox() {
+  document.getElementById('lightbox-overlay').classList.add('hidden');
+  document.getElementById('lightbox-img').src = '';
+  lightboxImages = [];
+  lightboxIndex = 0;
+}
+
+function lightboxPrev() {
+  if (lightboxImages.length < 2) return;
+  lightboxIndex = (lightboxIndex - 1 + lightboxImages.length) % lightboxImages.length;
+  document.getElementById('lightbox-img').src = lightboxImages[lightboxIndex];
+}
+
+function lightboxNext() {
+  if (lightboxImages.length < 2) return;
+  lightboxIndex = (lightboxIndex + 1) % lightboxImages.length;
+  document.getElementById('lightbox-img').src = lightboxImages[lightboxIndex];
 }
 
 function styleStatusSelect(selectEl) {
@@ -1829,6 +1857,14 @@ function setupEventListeners() {
   document.getElementById('view-delete-btn').addEventListener('click', () => {
     if (!currentViewTaskId) return;
     showDeleteConfirm(currentViewTaskId);
+  });
+
+  // ---- Lightbox ----
+  document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
+  document.getElementById('lightbox-prev').addEventListener('click', lightboxPrev);
+  document.getElementById('lightbox-next').addEventListener('click', lightboxNext);
+  document.getElementById('lightbox-overlay').addEventListener('click', e => {
+    if (e.target === document.getElementById('lightbox-overlay')) closeLightbox();
   });
 
   // Auto-save: title
