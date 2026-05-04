@@ -1674,7 +1674,8 @@ async function confirmDelete() {
   try {
     const id = pendingDelTask;
     closeDeleteConfirm();
-    await closeTaskModal();
+    if (currentTaskId === id) await closeTaskModal();
+    if (currentViewTaskId === id) await closeTaskViewModal();
     await deleteTask(id);
   } finally {
     hideLoading();
@@ -1748,6 +1749,87 @@ function setupEventListeners() {
     if (e.target === document.getElementById('task-view-overlay')) closeTaskViewModal();
   });
   document.getElementById('view-history-toggle').addEventListener('click', toggleViewHistory);
+
+  // ---- View modal: status dropdown ----
+  // `dataset.previous` is set in renderViewModal before any change fires.
+  // We read it BEFORE updating because the browser already mutated `.value` by the time `change` fires.
+  const viewStatusEl = document.getElementById('view-task-status');
+  viewStatusEl.addEventListener('change', async () => {
+    if (!currentViewTaskId) return;
+    const newValue = viewStatusEl.value;
+    const previous = viewStatusEl.dataset.previous;
+    try {
+      await applyStatusChange(currentViewTaskId, newValue);
+      styleStatusSelect(viewStatusEl);
+      viewStatusEl.dataset.previous = newValue;
+      // Re-render history if expanded so new entry shows
+      if (viewHistoryExpanded) await renderViewHistory(currentViewTaskId);
+      // Always update count
+      const history = await DB.history.getByTask(currentViewTaskId);
+      document.getElementById('view-history-count').textContent = `History (${history.length})`;
+    } catch (err) {
+      console.error('Failed to update status:', err);
+      alert('Failed to update status. Please try again.');
+      viewStatusEl.value = previous;
+      styleStatusSelect(viewStatusEl);
+    }
+  });
+
+  // ---- View modal: priority dropdown ----
+  const viewPrioBtn = document.getElementById('view-priority-select-btn');
+  const viewPrioMenu = document.getElementById('view-priority-dropdown');
+
+  viewPrioBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    viewPrioMenu.classList.toggle('hidden');
+  });
+
+  document.addEventListener('click', e => {
+    if (!viewPrioMenu.contains(e.target) && e.target !== viewPrioBtn) {
+      viewPrioMenu.classList.add('hidden');
+    }
+  });
+
+  viewPrioMenu.querySelectorAll('.prio-option').forEach(opt => {
+    opt.addEventListener('click', async e => {
+      e.stopPropagation();
+      if (!currentViewTaskId) return;
+      const newValue = opt.dataset.value;
+      const hidden = document.getElementById('view-task-priority');
+      const previous = hidden.value;
+      viewPrioMenu.classList.add('hidden');
+      try {
+        await applyPriorityChange(currentViewTaskId, newValue);
+        hidden.value = newValue;
+        stylePrioritySelect(
+          document.getElementById('view-prio-dot-active'),
+          document.getElementById('view-prio-label-active'),
+          newValue
+        );
+        if (viewHistoryExpanded) await renderViewHistory(currentViewTaskId);
+        const history = await DB.history.getByTask(currentViewTaskId);
+        document.getElementById('view-history-count').textContent = `History (${history.length})`;
+      } catch (err) {
+        console.error('Failed to update priority:', err);
+        alert('Failed to update priority. Please try again.');
+        // hidden.value remained previous; styling still old, no rollback needed
+      }
+    });
+  });
+
+  // ---- View modal: Edit button ----
+  document.getElementById('view-edit-btn').addEventListener('click', async () => {
+    if (!currentViewTaskId) return;
+    const taskId = currentViewTaskId;
+    await closeTaskViewModal();
+    await openTaskModal(taskId);
+  });
+
+  // ---- View modal: Delete button ----
+  document.getElementById('view-delete-btn').addEventListener('click', () => {
+    if (!currentViewTaskId) return;
+    showDeleteConfirm(currentViewTaskId);
+  });
 
   // Auto-save: title
   const titleInput = document.getElementById('task-title-input');
